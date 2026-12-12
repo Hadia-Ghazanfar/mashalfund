@@ -223,6 +223,7 @@ async function renderLogin() {
   if (!members.length) {
     app.innerHTML = loginShell(`
       <div class="field"><label class="f">Your name</label><input id="suName" placeholder="e.g. Ayesha Khan" autocomplete="name"></div>
+      <div class="field"><label class="f">Gmail address</label><input id="suEmail" type="email" placeholder="you@gmail.com" autocomplete="email"></div>
       ${pwField('suPw', 'Password', 'At least 8 characters', 'new-password')}
       ${pwField('suPw2', 'Confirm password', 'Type it again', 'new-password')}
       <p class="err" id="suErr"></p>
@@ -231,7 +232,7 @@ async function renderLogin() {
     bindEyes(app);
     $('#suGo').onclick = async () => {
       try {
-        const r = await api('signup', { name: $('#suName').value, password: $('#suPw').value, confirmPassword: $('#suPw2').value });
+        const r = await api('signup', { name: $('#suName').value, email: $('#suEmail').value, password: $('#suPw').value, confirmPassword: $('#suPw2').value });
         saveSession({ memberId: r.member.id, token: r.token }); me = r.member; await enterApp();
       } catch (e) { $('#suErr').textContent = e.message; }
     };
@@ -240,6 +241,8 @@ async function renderLogin() {
   if (loginTab === 'signup') {
     app.innerHTML = loginShell(`
       <div class="field"><label class="f">Your name</label><input id="suName" placeholder="Full name, as the team knows you" autocomplete="name"></div>
+      <div class="field"><label class="f">Gmail address</label><input id="suEmail" type="email" placeholder="you@gmail.com" autocomplete="email"></div>
+      <p class="helper">You'll sign in with this Gmail (or your name).</p>
       ${pwField('suPw', 'Password', 'At least 8 characters, letter + number', 'new-password')}
       ${pwField('suPw2', 'Confirm password', 'Type it again', 'new-password')}
       <p class="helper">At least 8 characters, with a letter and a number. It's stored only as a secure hash — nobody, not even an admin, can read it back.</p>
@@ -252,7 +255,7 @@ async function renderLogin() {
     $('#swIn').onclick = () => { loginTab = 'signin'; renderLogin(); };
     $('#suGo').onclick = async () => {
       try {
-        const r = await api('signup', { name: $('#suName').value, password: $('#suPw').value, confirmPassword: $('#suPw2').value });
+        const r = await api('signup', { name: $('#suName').value, email: $('#suEmail').value, password: $('#suPw').value, confirmPassword: $('#suPw2').value });
         if (r.status === 'active') { saveSession({ memberId: r.member.id, token: r.token }); me = r.member; await enterApp(); return; }
         const nm = firstName($('#suName').value);
         app.innerHTML = loginShell(`
@@ -269,23 +272,19 @@ async function renderLogin() {
     return;
   }
   app.innerHTML = loginShell(`
-    <div class="field"><label class="f">Who's signing in?</label>
-      <div class="picker">${approved.map((m) => `<button type="button" class="${pickedMember === m.id ? 'on' : ''}" data-id="${m.id}">${avatar(m.name, 32)}<span><b>${esc(m.name)}</b><span>${esc(m.role)}</span></span></button>`).join('')}</div>
-    </div>
+    <div class="field"><label class="f">Username or Gmail</label><input id="siId" placeholder="Your name or you@gmail.com" autocomplete="username"></div>
     ${pwField('siPw', 'Your password', 'Your password', 'current-password')}
     <p class="helper">Still on the old 4-digit PIN, or an admin gave you a temporary password? Sign in with that — you'll be asked to set your real password right away.</p>
     <p class="err" id="siErr"></p>
-    <button class="btn sage block auth-submit" id="siGo" ${pickedMember ? '' : 'disabled'}>Sign in</button>`,
+    <button class="btn sage block auth-submit" id="siGo">Sign in</button>`,
     { tab: 'signin', kicker: 'WELCOME BACK', title: 'Welcome back', intro: 'Sign in to continue to the team funds.',
       switchHtml: '<button class="auth-switch" type="button" id="swUp">New here? Create team account</button>' });
   bindEyes(app); bindAuthTabs();
   $('#swUp').onclick = () => { loginTab = 'signup'; renderLogin(); };
-  app.querySelectorAll('.picker button').forEach((c) => c.onclick = () => { pickedMember = c.dataset.id; renderLogin(); });
   const pw = $('#siPw');
-  pw.addEventListener('input', () => { $('#siGo').disabled = !(pickedMember && pw.value); });
   $('#siGo').onclick = async () => {
     try {
-      const r = await api('login', { memberId: pickedMember, password: pw.value });
+      const r = await api('login', { identifier: $('#siId').value.trim(), password: pw.value });
       saveSession({ memberId: r.member.id, token: r.token }); me = r.member;
       if (r.needsSetup) { await renderSetupPassword(); return; }
       await enterApp();
