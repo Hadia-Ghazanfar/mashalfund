@@ -13,11 +13,30 @@ try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch
 try { hideAmounts = localStorage.getItem('mashal.hide') === '1'; } catch (e) {}
 function saveSession(s) { session = s; if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); }
 function auth() { return session ? { memberId: session.memberId, token: session.token } : null; }
+const READ_ACTIONS = new Set(['bootstrap','getDashboard','listTransactions','listProjects','getProject','getAnalysis','listActivity','listNotifications','getStatement','getSecurityLog']);
+const apiCache = new Map(), apiInflight = new Map();
 async function api(action, args = {}) {
-  const res = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...args, auth: auth() }) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Something went wrong.');
-  return data;
+  const isRead = READ_ACTIONS.has(action);
+  const key = action + '|' + JSON.stringify(args);
+  if (isRead) {
+    const hit = apiCache.get(key);
+    if (hit && Date.now() - hit.at < 30000) return hit.data;
+    if (apiInflight.has(key)) return apiInflight.get(key);
+  }
+  const p = (async () => {
+    const res = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...args, auth: auth() }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    if (isRead) apiCache.set(key, { at: Date.now(), data });
+    else apiCache.clear();
+    return data;
+  })();
+  if (isRead) { apiInflight.set(key, p); p.catch(() => {}).finally(() => apiInflight.delete(key)); }
+  return p;
+}
+function prefetchTabs() {
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 600));
+  idle(() => { ['getDashboard','listTransactions','listProjects','getAnalysis','listActivity','listNotifications'].forEach((a) => api(a, {}).catch(() => {})); });
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (n) => Number(n || 0).toLocaleString('en-PK');
@@ -153,16 +172,43 @@ function bindEyes(root) {
     b.innerHTML = ic(inp.type === 'password' ? 'eye' : 'eyeOff', 19);
   });
 }
-function loginShell(inner, footer) {
-  return `<div class="login">
-    <img class="logo" src="/logo.png" alt="Mash'al Initiative logo">
-    <h1>mash'al <span class="sep">|</span> مشعل</h1>
-    <p class="subtitle">Mash'al Initiative · Fund Manager</p>
-    <blockquote>“No one feels unseen. No one is left without support. And everyone has the opportunity to move forward.”</blockquote>
-    <button class="btn ghost installBtn hidden" type="button" onclick="installApp()" style="margin-top:16px">Install the app</button>
-    <div class="card">${inner}</div>
-    <p class="foot">@mashal.initiative · To empower, uplift, and create change that lasts.</p>
+function loginShell(inner, opts = {}) {
+  const tab = opts.tab || '';
+  return `<div class="auth-page">
+    <aside class="auth-showcase">
+      <img class="auth-logo" src="/logo.png" alt="Mash'al Initiative logo">
+      <p class="auth-show-kicker">MASH'AL INITIATIVE · FUND MANAGER</p>
+      <h2>Small acts.<br>Meaningful change.</h2>
+      <p class="auth-show-quote">“No one feels unseen. No one is left without support. And everyone has the opportunity to move forward.”</p>
+      <div class="auth-show-stats">
+        <div><b>Rs. 31,000</b><span>Rizq-e-Khair raised</span></div>
+        <div><b>42</b><span>families fed</span></div>
+        <div><b>60+</b><span>saplings planted</span></div>
+      </div>
+      <p class="auth-show-foot">@mashal.initiative · To empower, uplift, and create change that lasts.</p>
+    </aside>
+    <section class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-mobile-brand"><img src="/logo.png" alt="Mash'al Initiative logo"><div><b>mash'al | مشعل</b><span>Mash'al Initiative · Fund Manager</span></div></div>
+        <p class="auth-kicker">${esc(opts.kicker || 'WELCOME BACK')}</p>
+        <h1>${esc(opts.title || 'Welcome back')}</h1>
+        <p class="auth-intro">${esc(opts.intro || 'Sign in to continue to the team funds.')}</p>
+        ${tab ? `<div class="auth-tabs" role="tablist">
+          <button type="button" id="tabIn" class="${tab === 'signin' ? 'on' : ''}">${ic('user', 16)} Sign in</button>
+          <button type="button" id="tabUp" class="${tab === 'signup' ? 'on' : ''}">${ic('leaf', 16)} Sign up</button>
+        </div>` : ''}
+        <div class="auth-form">${inner}</div>
+        ${opts.switchHtml || ''}
+        <button class="btn ghost installBtn hidden" type="button" onclick="installApp()" style="margin-top:14px">Install the app</button>
+        <p class="auth-legal">Team accounts only. New sign-ups stay pending until an admin activates them.</p>
+      </div>
+    </section>
   </div>`;
+}
+function bindAuthTabs() {
+  const ti = $('#tabIn'), tu = $('#tabUp');
+  if (ti) ti.onclick = () => { loginTab = 'signin'; renderLogin(); };
+  if (tu) tu.onclick = () => { loginTab = 'signup'; renderLogin(); };
 }
 async function renderLogin() {
   renderShell();
@@ -176,13 +222,12 @@ async function renderLogin() {
   const approved = members.filter((m) => m.status === 'active');
   if (!members.length) {
     app.innerHTML = loginShell(`
-      <h2 style="font-size:18px">Set up the team account</h2>
-      <p class="muted" style="font-size:14px">Create the first account — it becomes the admin. The admin can then add the other members from Profile.</p>
       <div class="field"><label class="f">Your name</label><input id="suName" placeholder="e.g. Ayesha Khan" autocomplete="name"></div>
       ${pwField('suPw', 'Password', 'At least 8 characters', 'new-password')}
       ${pwField('suPw2', 'Confirm password', 'Type it again', 'new-password')}
       <p class="err" id="suErr"></p>
-      <button class="btn primary block" id="suGo" style="margin-top:12px">Create admin account</button>`);
+      <button class="btn sage block auth-submit" id="suGo">Create admin account</button>`,
+      { kicker: 'GET STARTED', title: 'Set up the team account', intro: 'Create the first account — it becomes the admin. The admin can then add the other members from Profile.' });
     bindEyes(app);
     $('#suGo').onclick = async () => {
       try {
@@ -194,17 +239,17 @@ async function renderLogin() {
   }
   if (loginTab === 'signup') {
     app.innerHTML = loginShell(`
-      <div class="tabs"><button type="button" id="tabIn">Sign in</button><button type="button" id="tabUp" class="on">Sign up</button></div>
-      <h2 style="font-size:18px">Join the team</h2>
-      <p class="muted" style="font-size:14px">Create your account here. It stays pending — you won't be able to sign in or see any funds until an admin activates it.</p>
       <div class="field"><label class="f">Your name</label><input id="suName" placeholder="Full name, as the team knows you" autocomplete="name"></div>
       ${pwField('suPw', 'Password', 'At least 8 characters, letter + number', 'new-password')}
       ${pwField('suPw2', 'Confirm password', 'Type it again', 'new-password')}
       <p class="helper">At least 8 characters, with a letter and a number. It's stored only as a secure hash — nobody, not even an admin, can read it back.</p>
       <p class="err" id="suErr"></p><p class="okmsg" id="suOk"></p>
-      <button class="btn sage block" id="suGo" style="margin-top:12px">Sign up</button>`);
-    bindEyes(app);
-    $('#tabIn').onclick = () => { loginTab = 'signin'; renderLogin(); };
+      <button class="btn sage block auth-submit" id="suGo">Create account</button>`,
+      { tab: 'signup', kicker: 'JOIN THE TEAM', title: 'Create new account',
+        intro: "Create your account here. It stays pending — you won't be able to sign in or see any funds until an admin activates it.",
+        switchHtml: '<button class="auth-switch" type="button" id="swIn">Already have a team account? Sign in</button>' });
+    bindEyes(app); bindAuthTabs();
+    $('#swIn').onclick = () => { loginTab = 'signin'; renderLogin(); };
     $('#suGo').onclick = async () => {
       try {
         const r = await api('signup', { name: $('#suName').value, password: $('#suPw').value, confirmPassword: $('#suPw2').value });
@@ -213,11 +258,10 @@ async function renderLogin() {
         app.innerHTML = loginShell(`
           <div style="text-align:center;padding:8px 0">
             <span class="success-leaf">${ic('leaf', 24)}</span>
-            <h2 style="font-size:18px">You're signed up, ${esc(nm)} — almost there</h2>
             <p class="muted" style="font-size:14px">Your account is pending approval. Ask Hadia (admin) to activate your account — then come back and sign in with the password you just chose.</p>
-            <button class="btn sage block" id="goIn" style="margin-top:12px">Go to Sign in</button>
+            <button class="btn sage block auth-submit" id="goIn">Go to Sign in</button>
             <p style="margin-top:12px"><button type="button" id="diffName" style="background:none;border:none;color:var(--accent-strong);font-weight:600">Sign up a different name</button></p>
-          </div>`);
+          </div>`, { kicker: 'ALMOST THERE', title: "You're signed up, " + nm, intro: 'One last step — admin approval.' });
         $('#goIn').onclick = () => { loginTab = 'signin'; renderLogin(); };
         $('#diffName').onclick = () => renderLogin();
       } catch (e) { $('#suErr').textContent = e.message; }
@@ -225,17 +269,17 @@ async function renderLogin() {
     return;
   }
   app.innerHTML = loginShell(`
-    <div class="tabs"><button type="button" id="tabIn" class="on">Sign in</button><button type="button" id="tabUp">Sign up</button></div>
-    <h2 style="font-size:18px">Welcome back</h2>
     <div class="field"><label class="f">Who's signing in?</label>
       <div class="picker">${approved.map((m) => `<button type="button" class="${pickedMember === m.id ? 'on' : ''}" data-id="${m.id}">${avatar(m.name, 32)}<span><b>${esc(m.name)}</b><span>${esc(m.role)}</span></span></button>`).join('')}</div>
     </div>
     ${pwField('siPw', 'Your password', 'Your password', 'current-password')}
     <p class="helper">Still on the old 4-digit PIN, or an admin gave you a temporary password? Sign in with that — you'll be asked to set your real password right away.</p>
     <p class="err" id="siErr"></p>
-    <button class="btn sage block" id="siGo" style="margin-top:12px" ${pickedMember ? '' : 'disabled'}>Sign in</button>`);
-  bindEyes(app);
-  $('#tabUp').onclick = () => { loginTab = 'signup'; renderLogin(); };
+    <button class="btn sage block auth-submit" id="siGo" ${pickedMember ? '' : 'disabled'}>Sign in</button>`,
+    { tab: 'signin', kicker: 'WELCOME BACK', title: 'Welcome back', intro: 'Sign in to continue to the team funds.',
+      switchHtml: '<button class="auth-switch" type="button" id="swUp">New here? Create team account</button>' });
+  bindEyes(app); bindAuthTabs();
+  $('#swUp').onclick = () => { loginTab = 'signup'; renderLogin(); };
   app.querySelectorAll('.picker button').forEach((c) => c.onclick = () => { pickedMember = c.dataset.id; renderLogin(); });
   const pw = $('#siPw');
   pw.addEventListener('input', () => { $('#siGo').disabled = !(pickedMember && pw.value); });
@@ -273,10 +317,15 @@ async function renderSetupPassword() {
 }
 
 /* ---- app entry ---- */
+let shellLoaded = false;
 async function enterApp() {
-  try { const b = await api('bootstrap', {}); members = b.members || []; if (b.orgName) orgName = b.orgName; } catch (e) {}
-  await refreshUnread();
   renderShell();
+  if (!shellLoaded) {
+    shellLoaded = true;
+    api('bootstrap', {}).then((b) => { members = b.members || []; if (b.orgName) orgName = b.orgName; }).catch(() => {});
+    refreshUnread().then(renderShell);
+    prefetchTabs();
+  }
   if (view === 'dashboard') await renderDashboard();
   else if (view === 'funds') await renderFunds();
   else if (view === 'projects') await renderProjects();
@@ -328,13 +377,13 @@ function barChart(monthly) {
 }
 async function renderDashboard() {
   let d;
+  const actP = api('listActivity', {}).catch(() => ({ activity: [] }));
   try { d = await api('getDashboard', {}); } catch (e) { if (String(e.message).includes('sign in')) { saveSession(null); return renderLogin(); } app.innerHTML = `<div class="card"><p>${esc(e.message)}</p></div>`; return; }
   me = d.member;
   const open = (d.projects || []).filter((p) => p.status !== 'completed').length;
   const byCat = d.byCategory || [];
   const maxCat = Math.max(1, ...byCat.map((c) => c.value));
-  let activity = [];
-  try { activity = (await api('listActivity', {})).activity.slice(0, 6); } catch (e) {}
+  const activity = ((await actP).activity || []).slice(0, 6);
   app.innerHTML = `
   <div class="fundcard">
     <div class="row between"><span class="flabel">Total available funds</span><button class="eye" id="eyeBtn" type="button" title="Hide amounts" aria-label="Hide amounts">${ic(hideAmounts ? 'eyeOff' : 'eye', 20)}</button></div>
@@ -371,7 +420,8 @@ async function renderDashboard() {
 /* ---- funds ---- */
 let fundsFilter = 'all', fundsForm = null, stmtDays = 30, stmtCustom = null;
 async function renderFunds() {
-  const [txs, projects] = [await api('listTransactions', {}), (await api('listProjects', {})).projects];
+  const [txs, projRes] = await Promise.all([api('listTransactions', {}), api('listProjects', {})]);
+  const projects = projRes.projects;
   const list = (txs.transactions || []).filter((t) => fundsFilter === 'all' || (fundsFilter === 'in' ? t.kind === 'donation' : t.kind === 'expense'));
   const formOpen = fundsForm;
   app.innerHTML = `
@@ -554,13 +604,14 @@ function renderNewDrive() {
   };
 }
 async function renderProjectDetail() {
+  const txP = api('listTransactions', {}).catch(() => ({ transactions: [] }));
   const { project: p, items, distributions } = await api('getProject', { id: selectedProject });
   const spend = items.reduce((s, it) => s + Number(it.total || 0), 0);
   const given = distributions.reduce((s, d) => s + (d.qty || 0), 0);
   const people = distributions.reduce((s, d) => s + peopleReached(d), 0);
   const isAdmin = me && me.role === 'admin';
   let linked = [];
-  try { linked = (await api('listTransactions', {})).transactions.filter((t) => t.project_id === p.id); } catch (e) {}
+  try { linked = (await txP).transactions.filter((t) => t.project_id === p.id); } catch (e) {}
   app.innerHTML = `
   <button type="button" id="backBtn" style="background:none;border:none;color:var(--accent-strong);font-size:14px;font-weight:600;margin-bottom:12px;display:inline-flex;align-items:center;gap:2px">${ic('back', 18)} All drives</button>
   <div class="card">
@@ -691,9 +742,7 @@ function donutSVG(data) {
   return `<svg viewBox="0 0 240 208" style="width:100%;max-width:240px;height:208px;display:block;margin:0 auto" role="img" aria-label="Spending by category">${segs}<text x="120" y="100" text-anchor="middle" font-size="13" fill="var(--dim)">Total spent</text><text x="120" y="120" text-anchor="middle" font-size="16" font-weight="700" fill="var(--text)">${rs(total)}</text></svg>`;
 }
 async function renderAnalysis() {
-  const a = await api('getAnalysis', {});
-  const act = await api('listActivity', {});
-  const d = await api('getDashboard', {});
+  const [a, act, d] = await Promise.all([api('getAnalysis', {}), api('listActivity', {}), api('getDashboard', {})]);
   const completed = (d.projects || []).filter((p) => p.status === 'completed').length;
   const total = (d.projects || []).length;
   const inKindGiven = (a.byDrive || []).filter((x) => x.kind === 'in-kind').reduce((s, x) => s + (x.givenOut || 0), 0);

@@ -1,6 +1,6 @@
 // Mash'al Fund Manager — service worker: offline shell + cache-first for
 // static assets, network-first for /api/ (fund data must never go stale).
-const CACHE = 'mashal-funds-v1';
+const CACHE = 'mashal-funds-v2';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/logo.png', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
