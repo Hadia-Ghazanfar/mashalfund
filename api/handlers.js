@@ -37,10 +37,10 @@ async function bootstrap(store) {
 }
 
 async function login(store, args) {
-  const { memberId, password } = args;
-  if (!memberId || !password) throw badRequest('Pick your name and enter your password.');
-  const member = await store.getMember(memberId);
-  if (!member) { await store.recordLoginAttempt(memberId, false, 'unknown member'); throw unauthorized('Wrong name or password.'); }
+  const { memberId, identifier, password } = args;
+  if ((!memberId && !identifier) || !password) throw badRequest('Enter your username or Gmail and your password.');
+  const member = identifier ? await store.findMemberByIdentifier(String(identifier).trim()) : await store.getMember(memberId);
+  if (!member) throw unauthorized('Wrong username/Gmail or password.');
 
   const fails = await store.countRecentFailures(member.id, LOCK_MINUTES);
   if (fails >= LOCK_AFTER_FAILURES) {
@@ -65,12 +65,12 @@ async function login(store, args) {
       return { ...session, member: publicMember(member) };
     }
     await store.recordLoginAttempt(member.id, false, 'no password set');
-    throw unauthorized('Wrong name or password.');
+    throw unauthorized('Wrong username/Gmail or password.');
   }
 
   if (!verifyPassword(String(password), member.password_salt, member.password_hash)) {
     await store.recordLoginAttempt(member.id, false, 'wrong password');
-    throw unauthorized('Wrong name or password.');
+    throw unauthorized('Wrong username/Gmail or password.');
   }
   await store.recordLoginAttempt(member.id, true, null);
   const session = await issueSession(store, member);
@@ -79,6 +79,8 @@ async function login(store, args) {
 
 async function signup(store, args) {
   const name = String(args.name || '').trim();
+  const email = String(args.email || '').trim().toLowerCase();
+  if (!/^[a-z0-9._%+-]+@gmail\.com$/.test(email)) throw badRequest('Please enter a valid Gmail address (ending in @gmail.com).');
   const password = String(args.password || '');
   const confirm = String(args.confirmPassword || args.confirm || '');
   if (!name) throw badRequest('Please enter your name.');
@@ -87,11 +89,12 @@ async function signup(store, args) {
   if (problem) throw badRequest(problem);
   const existing = await store.findMemberByName(name);
   if (existing) throw badRequest('An account with this name already exists. Please sign in instead.');
+  if (await store.findMemberByIdentifier(email)) throw badRequest('An account with this Gmail already exists. Please sign in instead.');
   const members = await store.listMembers();
   const isFirst = members.length === 0;
   const { salt, hash } = hashPassword(password);
   const member = await store.createMember({
-    name, role: isFirst ? 'admin' : 'member',
+    name, email, role: isFirst ? 'admin' : 'member',
     status: isFirst ? 'active' : 'pending',
     password_hash: hash, password_salt: salt, must_change_password: false,
   });

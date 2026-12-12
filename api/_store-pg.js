@@ -16,9 +16,14 @@ export function getPool() {
 
 function rowToMember(r) { return r; }
 
+let emailReady = null;
 export function createPgStore() {
   const p = getPool();
-  const q = (text, params = []) => p.query(text, params);
+  const q = async (text, params = []) => {
+    if (!emailReady) emailReady = p.query('alter table members add column if not exists email text').catch(() => {});
+    await emailReady;
+    return p.query(text, params);
+  };
 
   return {
     kind: 'postgres',
@@ -28,11 +33,15 @@ export function createPgStore() {
       const { rows } = await q('select * from members where lower(trim(name)) = lower(trim($1)) limit 1', [name]);
       return rows[0] || null;
     },
+    async findMemberByIdentifier(identifier) {
+      const { rows } = await q('select * from members where lower(trim(coalesce(email,\'\'))) = lower(trim($1)) or lower(trim(name)) = lower(trim($1)) limit 1', [identifier]);
+      return rows[0] || null;
+    },
     async createMember(d) {
       const { rows } = await q(
-        `insert into members (name, role, status, password_hash, password_salt, legacy_pin_hash, must_change_password)
-         values ($1,$2,$3,$4,$5,$6,$7) returning *`,
-        [d.name, d.role || 'member', d.status || 'active', d.password_hash || null, d.password_salt || null, d.legacy_pin_hash || null, !!d.must_change_password]);
+        `insert into members (name, email, role, status, password_hash, password_salt, legacy_pin_hash, must_change_password)
+         values ($1,$2,$3,$4,$5,$6,$7,$8) returning *`,
+        [d.name, d.email || null, d.role || 'member', d.status || 'active', d.password_hash || null, d.password_salt || null, d.legacy_pin_hash || null, !!d.must_change_password]);
       return rows[0];
     },
     async updateMember(mid, patch) {

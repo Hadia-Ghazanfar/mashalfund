@@ -25,6 +25,10 @@ export function createMemoryStore() {
     async findMemberByName(name) {
       return members.find((m) => m.name.trim().toLowerCase() === String(name).trim().toLowerCase()) || null;
     },
+    async findMemberByIdentifier(identifier) {
+      const v = String(identifier).trim().toLowerCase();
+      return members.find((m) => (m.email || '').trim().toLowerCase() === v || m.name.trim().toLowerCase() === v) || null;
+    },
     async createMember(data) {
       const m = { id: id(), created_at: now(), status: 'active', role: 'member', password_hash: null, password_salt: null, legacy_pin_hash: null, must_change_password: false, ...data };
       members.push(m);

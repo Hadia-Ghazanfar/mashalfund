@@ -87,5 +87,5 @@ export async function notifyOthers(store, actor, message) {
 
 export function publicMember(m) {
   if (!m) return null;
-  return { id: m.id, name: m.name, role: m.role, status: m.status, created_at: m.created_at };
+  return { id: m.id, name: m.name, email: m.email || null, role: m.role, status: m.status, created_at: m.created_at };
 }
