@@ -22,7 +22,14 @@ export function createPgStore() {
   const q = async (text, params = []) => {
     if (!emailReady) emailReady = p.query('alter table members add column if not exists email text').catch(() => {});
     await emailReady;
-    return p.query(text, params);
+    for (let attempt = 0; ; attempt++) {
+      try { return await p.query(text, params); }
+      catch (e) {
+        const busy = /EMAXCONNSESSION|max clients|too many clients|connection.*timeout/i.test(String(e && e.message || e));
+        if (!busy || attempt >= 3) throw e;
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+      }
+    }
   };
 
   return {
@@ -125,6 +132,8 @@ export function createPgStore() {
     },
     async deleteProjectItem(iid) { await q('delete from project_items where id = $1', [iid]); },
 
+    async listAllProjectItems() { const { rows } = await q('select * from project_items order by created_at asc'); return rows; },
+    async listAllDistributions() { const { rows } = await q('select * from distributions order by dist_date desc'); return rows; },
     async listDistributions(pid) { const { rows } = await q('select * from distributions where project_id = $1 order by dist_date desc', [pid]); return rows; },
     async createDistribution(d) {
       const { rows } = await q(
