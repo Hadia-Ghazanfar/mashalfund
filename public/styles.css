@@ -277,7 +277,7 @@ label.f { display: block; font-size: 14px; font-weight: 500; color: var(--text);
 .typepick button span { font-size: 12px; color: var(--dim); }
 .typepick button.on-priced { border-color: var(--flame); background: var(--flame-soft); }
 .typepick button.on-inkind { border-color: var(--blue); background: var(--blue-soft); }
-.drive-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.drive-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .drive-row:last-child { border-bottom: none; }
 .drive-row:hover .dname { color: var(--accent-strong); }
 .drive-ic { flex: none; width: 44px; height: 44px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; }

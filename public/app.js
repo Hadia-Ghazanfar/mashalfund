@@ -22,12 +22,21 @@ async function api(action, args = {}) {
     const hit = apiCache.get(key);
     if (hit && Date.now() - hit.at < 30000) return hit.data;
     if (apiInflight.has(key)) return apiInflight.get(key);
+    // Instant paint from last saved data (like Daybill offline), refresh behind.
+    try {
+      const saved = JSON.parse(localStorage.getItem('mashal.cache.' + key) || 'null');
+      if (saved) {
+        apiCache.set(key, { at: 0, data: saved });
+        setTimeout(() => { apiCache.delete(key); api(action, args).then(() => { if (window.__onFresh) window.__onFresh(); }).catch(() => {}); }, 50);
+        return saved;
+      }
+    } catch (e) {}
   }
   const p = (async () => {
     const res = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...args, auth: auth() }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Something went wrong.');
-    if (isRead) apiCache.set(key, { at: Date.now(), data });
+    if (isRead) { apiCache.set(key, { at: Date.now(), data }); try { localStorage.setItem('mashal.cache.' + key, JSON.stringify(data)); } catch (e) {} }
     else apiCache.clear();
     return data;
   })();
@@ -316,7 +325,16 @@ async function renderSetupPassword() {
 }
 
 /* ---- app entry ---- */
-let shellLoaded = false;
+let shellLoaded = false, freshTimer = null;
+window.__onFresh = () => {
+  clearTimeout(freshTimer);
+  freshTimer = setTimeout(() => {
+    const ae = document.activeElement;
+    if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+    if (fundsForm || newDriveOpen) return;
+    if (me) enterApp();
+  }, 400);
+};
 async function enterApp() {
   renderShell();
   if (!shellLoaded) {
