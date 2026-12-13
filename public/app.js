@@ -145,6 +145,15 @@ function go(v, arg) {
   enterApp();
 }
 function renderShell() {
+  // No URL bar: nudge install when opened in a browser tab
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let bar = document.getElementById('installBar');
+  if (!standalone && me && !sessionStorage.getItem('mashal.noInstallBar')) {
+    if (!bar) { bar = document.createElement('div'); bar.id = 'installBar'; document.body.prepend(bar); }
+    bar.innerHTML = `<span>Install the app — opens full-screen, no URL bar</span><button type="button" id="installBarBtn">Install</button><button type="button" id="installBarX" aria-label="Dismiss">✕</button>`;
+    bar.querySelector('#installBarBtn').onclick = () => { if (deferredPrompt) installApp(); else alert('Tap the ⋮ menu in Chrome, then “Install app” / “Add to Home screen”. Then open Mash\'al Funds from its icon — no URL bar.'); };
+    bar.querySelector('#installBarX').onclick = () => { sessionStorage.setItem('mashal.noInstallBar', '1'); bar.remove(); };
+  } else if (bar) bar.remove();
   const signedIn = !!me;
   $('#sidebar').hidden = !signedIn;
   $('#mheader').hidden = !signedIn;
@@ -157,6 +166,9 @@ function renderShell() {
   const sm = $('#sideMember');
   sm.hidden = false;
   sm.innerHTML = `${avatar(me.name, 38)}<div><b>${esc(me.name)}</b><span>${esc(me.role)}</span></div>`;
+  const pill = $('#topPill');
+  if (pill) { pill.innerHTML = BOTTOM.map(([k, label]) => `<button type="button" data-v="${k}" class="${view === k || (k === 'projects' && view === 'project') ? 'on' : ''}">${label}</button>`).join('');
+    pill.querySelectorAll('button').forEach((b) => b.onclick = () => go(b.dataset.v)); }
   $('#bnav').innerHTML = BOTTOM.map(([k, label, icon]) => `<button type="button" data-v="${k}" class="${view === k || (k === 'projects' && view === 'project') ? 'on' : ''}">${ic(icon, 22)} ${label}</button>`).join('');
   $('#bnav').querySelectorAll('button').forEach((b) => b.onclick = () => go(b.dataset.v));
   const bell = $('#bellBtn');

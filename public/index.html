@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=7">
+<link rel="stylesheet" href="/styles.css?v=8">
 <script>
   // Theme before paint: explicit choice wins, otherwise system.
   try { var t = localStorage.getItem('mashal-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
@@ -39,6 +39,7 @@
   <div class="main">
     <header class="mheader no-print" id="mheader" hidden>
       <div class="mbrand"><img src="/logo.png" alt="Mash'al logo"><div><b>mash'al | مشعل</b><span>Mash'al Initiative</span></div></div>
+      <nav class="top-pill" id="topPill"></nav>
       <button class="hbtn" id="bellBtn" type="button" title="Notifications" aria-label="Notifications"></button>
       <button id="themeBtn" type="button" title="Theme: Light / Dark / System" aria-label="Change theme"><svg viewBox="0 0 24 24" fill="none" stroke="#F0B446" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 0 1 10.5 4 8.5 8.5 0 1 0 20 13.5Z" fill="#F0B446" stroke="#2F4A4A"/><path d="M18.5 3.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z" fill="#E08A5A" stroke="none"/></svg></button>
     </header>
@@ -46,6 +47,6 @@
   </div>
 </div>
 <nav class="bnav no-print" id="bnav" hidden></nav>
-<script src="/app.js?v=7"></script>
+<script src="/app.js?v=8"></script>
 </body>
 </html>
