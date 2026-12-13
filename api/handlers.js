@@ -198,12 +198,14 @@ async function deleteMember(store, args) {
 
 async function getDashboard(store, args) {
   const actor = await getActor(store, args.auth);
-  const txs = await store.listTransactions();
-  const projects = await store.listProjects();
+  const [txs, projects, allItems, allDist] = await Promise.all([
+    store.listTransactions(), store.listProjects(),
+    store.listAllProjectItems ? store.listAllProjectItems() : Promise.resolve([]),
+    store.listAllDistributions ? store.listAllDistributions() : Promise.resolve([]),
+  ]);
   const totalIn = txs.filter((t) => t.kind === 'donation').reduce((s, t) => s + money(t.amount), 0);
   const totalOut = txs.filter((t) => t.kind === 'expense').reduce((s, t) => s + money(t.amount), 0);
-  const items = [];
-  for (const p of projects) items.push(...(await store.listProjectItems(p.id)));
+  const items = allItems;
   const driveSpend = items.reduce((s, it) => s + money(it.total), 0);
   const balance = totalIn - totalOut - driveSpend;
   const monthly = {};
@@ -220,10 +222,10 @@ async function getDashboard(store, args) {
     monthly: Object.values(monthly).sort((a, b) => a.month.localeCompare(b.month)).slice(-12),
     byCategory: Object.entries(byCategory).map(([name, value]) => ({ name, value })),
     recent: txs.slice(0, 10),
-    projects: await Promise.all(projects.map(async (p) => ({
-      ...p, items: await store.listProjectItems(p.id),
-      distributions: p.kind === 'in-kind' ? await store.listDistributions(p.id) : [],
-    }))),
+    projects: projects.map((p) => ({
+      ...p, items: allItems.filter((it) => it.project_id === p.id),
+      distributions: p.kind === 'in-kind' ? allDist.filter((d) => d.project_id === p.id) : [],
+    })),
   };
 }
 

@@ -85,6 +85,8 @@ export function createMemoryStore() {
     async createProjectItem(data) { const it = { id: id(), created_at: now(), ...data }; items.push(it); return it; },
     async deleteProjectItem(iid) { const i = items.findIndex((x) => x.id === iid); if (i >= 0) items.splice(i, 1); },
 
+    async listAllProjectItems() { return [...items]; },
+    async listAllDistributions() { return [...distributions]; },
     async listDistributions(pid) { return distributions.filter((x) => x.project_id === pid).sort((a, b) => b.dist_date.localeCompare(a.dist_date)); },
     async createDistribution(data) { const d = { id: id(), created_at: now(), ...data }; distributions.push(d); return d; },
     async deleteDistribution(did) { const i = distributions.findIndex((x) => x.id === did); if (i >= 0) distributions.splice(i, 1); },
