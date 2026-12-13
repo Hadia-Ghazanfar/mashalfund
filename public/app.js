@@ -859,6 +859,7 @@ const ROLE_TEXT = {
 };
 let editingMember = null, addingMember = false, editingOrg = false;
 async function renderProfile() {
+  try { apiCache.delete('bootstrap|{}'); try { localStorage.removeItem('mashal.cache.bootstrap|{}'); } catch (e) {} const bs = await api('bootstrap', {}); members = bs.members || members; } catch (e) {}
   const isAdmin = me && me.role === 'admin';
   const pending = members.filter((m) => m.status === 'pending');
   const active = members.filter((m) => m.status !== 'pending');
