@@ -556,7 +556,37 @@ async function renderStatement() {
     const csv = ['date,kind,amount,note,category,balance', ...lines.map((l) => [l.date, l.kind, l.amount, '"' + (l.note || '').replace(/"/g, '""') + '"', l.category, s.openingBalance + l.balance].join(','))].join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'mashal-statement.csv'; a.click();
   };
-  body.querySelector('#printBtn').onclick = () => window.print();
+  body.querySelector('#printBtn').onclick = () => printInvoice(s, lines, received, spent, closing);
+}
+
+/* Invoice-style statement sheet (Mash'al personalised) — prints this, not the page */
+function printInvoice(s, lines, received, spent, closing) {
+  const period = stmtCustom ? `${fmtDate(stmtCustom.from)} – ${fmtDate(stmtCustom.to)}`
+    : (stmtDays === 30 ? 'This month' : `Last ${stmtDays} days`);
+  const no = 'MSH-' + new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  let sheet = document.getElementById('printSheet');
+  if (!sheet) { sheet = document.createElement('div'); sheet.id = 'printSheet'; document.body.appendChild(sheet); }
+  sheet.innerHTML = `
+  <div class="inv">
+    <div class="inv-head">
+      <div><div class="inv-title">STATEMENT</div>
+        <div class="inv-meta">${no}<br>Date: ${fmtDate(today())}<br>Period: ${esc(period)}</div></div>
+      <div class="inv-org"><img src="logo.png" alt=""><div><b>mash'al | مشعل</b><span>Mash'al Initiative</span><span>mashalinitiative@gmail.com</span><span>@mashal.initiative</span></div></div>
+    </div>
+    <div class="inv-band"><span class="inv-kicker">PREPARED FOR</span><b>Mash'al Initiative — Fund Account</b><span>Prepared by ${esc(me ? me.name : '')} · Small acts. Meaningful change.</span></div>
+    <table class="inv-grid">
+      <tr><th>DATE</th><th>DESCRIPTION</th><th>CATEGORY</th><th>BY</th><th class="r">IN (RS.)</th><th class="r">OUT (RS.)</th><th class="r">BALANCE</th></tr>
+      <tr class="inv-open"><td colspan="6">Opening balance</td><td class="r">${rs(s.openingBalance)}</td></tr>
+      ${lines.length ? lines.map((l) => `<tr><td>${fmtDate(l.date)}</td><td>${esc(l.note || '—')}</td><td>${esc(l.category || '—')}</td><td>${esc(l.member || '—')}</td><td class="r in">${l.kind === 'donation' ? rs(l.amount) : '—'}</td><td class="r out">${l.kind !== 'donation' ? rs(l.amount) : '—'}</td><td class="r">${rs(s.openingBalance + l.balance)}</td></tr>`).join('') : '<tr><td colspan="7">No entries in this period.</td></tr>'}
+    </table>
+    <div class="inv-totals">
+      <div><span>Total received</span><b class="in">+ ${rs(received)}</b></div>
+      <div><span>Total spent</span><b class="out">− ${rs(spent)}</b></div>
+      <div class="inv-grand"><span>Closing balance</span><b>${rs(closing)}</b></div>
+    </div>
+  </div>
+  <p class="inv-notes"><b>Notes:</b> Jazakumullah khairan to every donor. Every rupee is an amanah — recorded here in full. “No one feels unseen. No one is left without support.”</p>`;
+  setTimeout(() => window.print(), 60);
 }
 
 /* ---- drives ---- */

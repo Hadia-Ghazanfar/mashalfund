@@ -381,3 +381,36 @@ th { font-size: 12px; color: var(--dim); font-weight: 600; }
   .auth-panel { padding: 64px clamp(40px, 5vw, 84px); }
   .auth-mobile-brand { display: none; }
 }
+
+/* ---- invoice-style statement sheet ---- */
+#printSheet { display: none; }
+.inv { border: 1.5px solid #2F4A4A; color: #21302f; font-family: Outfit, system-ui, sans-serif; }
+.inv-head { display: flex; justify-content: space-between; gap: 24px; padding: 22px 24px; border-bottom: 1.5px solid #2F4A4A; background: #F7F2E9; }
+.inv-title { font-size: 34px; font-weight: 900; letter-spacing: .02em; color: #2F4A4A; }
+.inv-meta { margin-top: 8px; font-size: 13px; line-height: 1.7; color: #5a6b68; }
+.inv-org { display: flex; gap: 12px; align-items: flex-start; text-align: right; }
+.inv-org img { width: 64px; height: 64px; border-radius: 50%; }
+.inv-org b { display: block; font-size: 17px; color: #2F4A4A; }
+.inv-org span { display: block; font-size: 12.5px; color: #5a6b68; line-height: 1.6; }
+.inv-band { padding: 16px 24px; border-bottom: 1.5px solid #2F4A4A; }
+.inv-kicker { display: block; font-size: 10px; letter-spacing: .14em; color: #8AA899; font-weight: 800; margin-bottom: 5px; }
+.inv-band b { display: block; font-size: 16px; }
+.inv-band span:last-child { font-size: 12.5px; color: #5a6b68; }
+.inv-grid { width: 100%; border-collapse: collapse; font-size: 13px; }
+.inv-grid th { background: #eef3f0; border-bottom: 1.5px solid #2F4A4A; padding: 10px 12px; text-align: left; font-size: 11px; letter-spacing: .06em; }
+.inv-grid td { padding: 10px 12px; border-bottom: 1px solid #d8e0dc; vertical-align: top; }
+.inv-grid th + th, .inv-grid td + td { border-left: 1px solid #d8e0dc; }
+.inv-grid .r { text-align: right; white-space: nowrap; }
+.inv-grid .in, .inv-totals .in { color: #3d7a5c; }
+.inv-grid .out, .inv-totals .out { color: #c26a3d; }
+.inv-open td { background: #F7F2E9; font-weight: 700; }
+.inv-totals { padding: 14px 24px 18px; }
+.inv-totals div { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; color: #5a6b68; }
+.inv-grand { border-top: 1.5px solid #2F4A4A; margin-top: 8px; padding-top: 12px !important; font-size: 17px !important; color: #21302f !important; font-weight: 800; }
+.inv-grand b { color: #2F4A4A; }
+.inv-notes { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #b9c6c0; font-size: 13px; color: #5a6b68; }
+@media print {
+  body > *:not(#printSheet) { display: none !important; }
+  #printSheet { display: block !important; }
+  @page { margin: 14mm; }
+}
