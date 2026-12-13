@@ -420,12 +420,8 @@ th { font-size: 12px; color: var(--dim); font-weight: 600; }
 .top-pill { order: 3; flex: 1 1 100%; display: flex; gap: 2px; padding: 5px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(47,74,74,.10); }
 .top-pill button { flex: 1; border: 0; background: transparent; color: var(--dim); font: inherit; font-size: 13px; font-weight: 700; padding: 9px 2px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .top-pill button.on { background: #2F4A4A; color: #F7F2E9; }
-.bnav { display: none !important; }
-@media (min-width: 1024px) {
-  .mheader { display: flex !important; }
-  .top-pill { order: 0; flex: 0 1 auto; margin: 0 auto; }
-  .top-pill button { padding: 9px 18px; }
-}
+.top-pill { display: none !important; }
+
 
 #installBar { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #2F4A4A; color: #F7F2E9; font-size: 13px; font-weight: 600; }
 #installBar span { flex: 1; }
