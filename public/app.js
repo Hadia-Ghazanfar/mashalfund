@@ -15,6 +15,7 @@ function saveSession(s) { session = s; if (s) localStorage.setItem(SESSION_KEY, 
 function auth() { return session ? { memberId: session.memberId, token: session.token } : null; }
 const READ_ACTIONS = new Set(['bootstrap','getDashboard','listTransactions','listProjects','getProject','getAnalysis','listActivity','listNotifications','getStatement','getSecurityLog']);
 const apiCache = new Map(), apiInflight = new Map();
+try { if (localStorage.getItem('mashal.cacheVer') !== '2') { Object.keys(localStorage).filter((k) => k.startsWith('mashal.cache.')).forEach((k) => localStorage.removeItem(k)); localStorage.setItem('mashal.cacheVer', '2'); } } catch (e) {}
 async function api(action, args = {}) {
   const isRead = READ_ACTIONS.has(action);
   const key = action + '|' + JSON.stringify(args);
@@ -859,7 +860,10 @@ const ROLE_TEXT = {
   member: 'member · manages own entries',
 };
 let editingMember = null, addingMember = false, editingOrg = false;
+let profileTimer = null;
 async function renderProfile() {
+  clearInterval(profileTimer);
+  profileTimer = setInterval(() => { if (view === 'profile' && !editingMember && !addingMember) renderProfile(); else clearInterval(profileTimer); }, 20000);
   try { apiCache.delete('bootstrap|{}'); try { localStorage.removeItem('mashal.cache.bootstrap|{}'); } catch (e) {} const bs = await api('bootstrap', {}); members = bs.members || members; } catch (e) {}
   const isAdmin = me && me.role === 'admin';
   const pending = members.filter((m) => m.status === 'pending');
