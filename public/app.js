@@ -23,6 +23,7 @@ async function api(action, args = {}) {
     if (hit && Date.now() - hit.at < 30000) return hit.data;
     if (apiInflight.has(key)) return apiInflight.get(key);
     // Instant paint from last saved data (like Daybill offline), refresh behind.
+    if (!['bootstrap','getSecurityLog','listNotifications','listActivity'].includes(action)) {
     try {
       const saved = JSON.parse(localStorage.getItem('mashal.cache.' + key) || 'null');
       if (saved) {
@@ -30,7 +31,7 @@ async function api(action, args = {}) {
         setTimeout(() => { apiCache.delete(key); api(action, args).then(() => { if (window.__onFresh) window.__onFresh(); }).catch(() => {}); }, 50);
         return saved;
       }
-    } catch (e) {}
+    } catch (e) {} }
   }
   const p = (async () => {
     const res = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...args, auth: auth() }) });
