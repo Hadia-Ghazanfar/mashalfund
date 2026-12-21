@@ -7,7 +7,7 @@ import { handleAction } from './handlers.js';
 import { ApiError } from './_lib.js';
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
+  if (req.method !== 'POST' && !(req.method === 'GET' && req.query.action === 'bootstrap')) {
     res.status(405).json({ error: 'Use POST.' });
     return;
   }
